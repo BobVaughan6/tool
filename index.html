@@ -303,7 +303,7 @@
                 <div class="control-group">
                     <div class="slider-header" style="margin-bottom: 0.5rem;">
                         <label style="margin:0;">调整生成月份</label>
-                        <span class="text-btn-subtle" id="cal-bg-trigger" onclick="document.getElementById('cal-bg-upload').click()">
+                        <span class="text-btn-subtle" id="cal-bg-trigger">
                             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
                             <span>自定义背景</span>
                         </span>
@@ -311,9 +311,9 @@
                     </div>
                     
                     <div class="cal-month-nav">
-                        <button class="cal-nav-btn" onclick="CalendarTool.changeMonth(-1)">&#10094;</button>
+                        <button class="cal-nav-btn">&#10094;</button>
                         <span class="cal-month-display" id="current-month-display">加载中...</span>
-                        <button class="cal-nav-btn" onclick="CalendarTool.changeMonth(1)">&#10095;</button>
+                        <button class="cal-nav-btn">&#10095;</button>
                     </div>
                 </div>
 
@@ -322,7 +322,7 @@
                     <span class="cal-summary-value" id="summary-rest-days">- 天</span>
                 </div>
 
-                <button class="btn-primary btn-cal" id="download-cal-btn" onclick="CalendarTool.exportImage()">导出</button>
+                <button class="btn-primary btn-cal" id="download-cal-btn">导出</button>
             </div>
 
             <div class="developer-message">
@@ -332,7 +332,7 @@
         </div>
     </div>
 
-    <script>
+        <script>
         // --- 0. 状态缓存 (localStorage) 模块 ---
         // 仅用于缓存 UI 状态 (Tab 切页)
         const STORE_KEY = 'yidian_toolbox_';
@@ -379,26 +379,49 @@
             currentMode: 'text',
             uploadedImage: null,
             originalFileName: '商标图样',
-            
+
             init() {
-                const tabBtns = document.querySelectorAll('#controls-tool-logo .tab-btn');
-                const panels = document.querySelectorAll('#controls-tool-logo .tab-panel');
-                
+                // 缓存 DOM 元素引用
+                this.el = {
+                    tabBtns: document.querySelectorAll('#controls-tool-logo .tab-btn'),
+                    panels: document.querySelectorAll('#controls-tool-logo .tab-panel'),
+                    textInput: document.getElementById('textInput'),
+                    fontSelect: document.getElementById('fontSelect'),
+                    fontSizeRange: document.getElementById('fontSizeRange'),
+                    fontSizeVal: document.getElementById('fontSizeVal'),
+                    dropZone: document.getElementById('dropZone'),
+                    fileInput: document.getElementById('fileInput'),
+                    uploadIcon: document.getElementById('uploadIcon'),
+                    uploadStatus: document.getElementById('uploadStatus'),
+                    uploadSubText: document.getElementById('uploadSubText'),
+                    imgSizeRange: document.getElementById('imgSizeRange'),
+                    imgSizeVal: document.getElementById('imgSizeVal'),
+                    imgQualityRange: document.getElementById('imgQualityRange'),
+                    imgQualityVal: document.getElementById('imgQualityVal'),
+                    imageStats: document.getElementById('imageStats'),
+                    statOrig: document.getElementById('statOrig'),
+                    statOut: document.getElementById('statOut'),
+                    statSize: document.getElementById('statSize'),
+                    statCheck: document.getElementById('statCheck'),
+                    btnSaveText: document.getElementById('btnSaveText'),
+                    btnSaveImage: document.getElementById('btnSaveImage'),
+                };
+
                 // 恢复记忆的二级 Tab
                 this.currentMode = loadState('logo_active_tab', 'text');
                 
-                tabBtns.forEach(btn => {
+                this.el.tabBtns.forEach(btn => {
                     // 初始化时激活记忆的 Tab
                     if(btn.dataset.tab === this.currentMode) {
-                        tabBtns.forEach(b => b.classList.remove('active'));
-                        panels.forEach(p => p.classList.remove('active'));
+                        this.el.tabBtns.forEach(b => b.classList.remove('active'));
+                        this.el.panels.forEach(p => p.classList.remove('active'));
                         btn.classList.add('active');
                         document.getElementById(`panel-${btn.dataset.tab}`).classList.add('active');
                     }
 
                     btn.addEventListener('click', () => {
-                        tabBtns.forEach(b => b.classList.remove('active'));
-                        panels.forEach(p => p.classList.remove('active'));
+                        this.el.tabBtns.forEach(b => b.classList.remove('active'));
+                        this.el.panels.forEach(p => p.classList.remove('active'));
                         btn.classList.add('active');
                         document.getElementById(`panel-${btn.dataset.tab}`).classList.add('active');
                         this.currentMode = btn.dataset.tab;
@@ -409,32 +432,29 @@
 
                 // 移除输入框数据缓存，仅处理实时渲染
                 ['textInput', 'fontSelect', 'fontSizeRange'].forEach(id => {
-                    document.getElementById(id).addEventListener('input', (e) => {
-                        if (id === 'fontSizeRange') document.getElementById('fontSizeVal').textContent = `${e.target.value}px`;
+                    this.el[id].addEventListener('input', (e) => {
+                        if (id === 'fontSizeRange') this.el.fontSizeVal.textContent = `${e.target.value}px`;
                         this.renderCanvas();
                     });
                 });
 
-                const dropZone = document.getElementById('dropZone');
-                const fileInput = document.getElementById('fileInput');
-                
-                dropZone.addEventListener('click', () => fileInput.click());
-                fileInput.addEventListener('change', (e) => this.handleFile(e.target.files[0]));
-                dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
-                dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
-                dropZone.addEventListener('drop', (e) => { e.preventDefault(); dropZone.classList.remove('dragover'); this.handleFile(e.dataTransfer.files[0]); });
+                this.el.dropZone.addEventListener('click', () => this.el.fileInput.click());
+                this.el.fileInput.addEventListener('change', (e) => this.handleFile(e.target.files[0]));
+                this.el.dropZone.addEventListener('dragover', (e) => { e.preventDefault(); this.el.dropZone.classList.add('dragover'); });
+                this.el.dropZone.addEventListener('dragleave', () => this.el.dropZone.classList.remove('dragover'));
+                this.el.dropZone.addEventListener('drop', (e) => { e.preventDefault(); this.el.dropZone.classList.remove('dragover'); this.handleFile(e.dataTransfer.files[0]); });
 
-                document.getElementById('imgSizeRange').addEventListener('input', (e) => {
-                    document.getElementById('imgSizeVal').textContent = `${e.target.value}px`;
+                this.el.imgSizeRange.addEventListener('input', (e) => {
+                    this.el.imgSizeVal.textContent = `${e.target.value}px`;
                     this.renderCanvas();
                 });
-                document.getElementById('imgQualityRange').addEventListener('input', (e) => {
-                    document.getElementById('imgQualityVal').textContent = `${e.target.value}%`;
+                this.el.imgQualityRange.addEventListener('input', (e) => {
+                    this.el.imgQualityVal.textContent = `${e.target.value}%`;
                     if (this.uploadedImage) this.updateStats();
                 });
 
-                document.getElementById('btnSaveText').addEventListener('click', () => this.exportImage());
-                document.getElementById('btnSaveImage').addEventListener('click', () => {
+                this.el.btnSaveText.addEventListener('click', () => this.exportImage());
+                this.el.btnSaveImage.addEventListener('click', () => {
                     if (!this.uploadedImage) return showToast('请先上传图片', true);
                     this.exportImage();
                 });
@@ -450,20 +470,20 @@
                     this.ctx.fillStyle = '#FFFFFF';
                     this.ctx.fillRect(0, 0, 800, 800);
                     this.ctx.fillStyle = '#000000';
-                    this.ctx.font = `bold ${document.getElementById('fontSizeRange').value}px ${document.getElementById('fontSelect').value}`;
+                    this.ctx.font = `bold ${this.el.fontSizeRange.value}px ${this.el.fontSelect.value}`;
                     this.ctx.textAlign = 'center'; this.ctx.textBaseline = 'middle';
-                    this.ctx.fillText(document.getElementById('textInput').value || '商标文字', 400, 400);
+                    this.ctx.fillText(this.el.textInput.value || '商标文字', 400, 400);
                 } else {
                     if (!this.uploadedImage) {
                         this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
                         this.canvas.style.display = 'none';
                         this.emptyState.style.display = 'flex';
-                        document.getElementById('imageStats').classList.remove('show');
+                        this.el.imageStats.classList.remove('show');
                         return;
                     }
                     this.emptyState.style.display = 'none';
                     this.canvas.style.display = 'block';
-                    const outSize = parseInt(document.getElementById('imgSizeRange').value);
+                    const outSize = parseInt(this.el.imgSizeRange.value);
                     this.canvas.width = outSize; this.canvas.height = outSize;
                     this.ctx.fillStyle = '#FFFFFF';
                     this.ctx.fillRect(0, 0, outSize, outSize);
@@ -478,10 +498,10 @@
             handleFile(file) {
                 if (!file || !file.type.startsWith('image/')) return;
                 this.originalFileName = file.name.replace(/\.[^/.]+$/, '');
-                document.getElementById('dropZone').classList.add('uploaded');
-                document.getElementById('uploadStatus').textContent = file.name;
-                document.getElementById('uploadSubText').textContent = '点击重新上传更换';
-                document.getElementById('uploadIcon').innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>`;
+                this.el.dropZone.classList.add('uploaded');
+                this.el.uploadStatus.textContent = file.name;
+                this.el.uploadSubText.textContent = '点击重新上传更换';
+                this.el.uploadIcon.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>`;
                 
                 const reader = new FileReader();
                 reader.onload = (e) => {
@@ -493,27 +513,26 @@
             },
 
             updateStats() {
-                document.getElementById('imageStats').classList.add('show');
-                const outSize = parseInt(document.getElementById('imgSizeRange').value);
-                document.getElementById('statOrig').textContent = `${this.uploadedImage.naturalWidth}×${this.uploadedImage.naturalHeight}`;
-                document.getElementById('statOut').textContent = `${outSize}×${outSize}`;
+                this.el.imageStats.classList.add('show');
+                const outSize = parseInt(this.el.imgSizeRange.value);
+                this.el.statOrig.textContent = `${this.uploadedImage.naturalWidth}×${this.uploadedImage.naturalHeight}`;
+                this.el.statOut.textContent = `${outSize}×${outSize}`;
                 
-                const dataURL = this.canvas.toDataURL('image/jpeg', parseInt(document.getElementById('imgQualityRange').value) / 100);
+                const dataURL = this.canvas.toDataURL('image/jpeg', parseInt(this.el.imgQualityRange.value) / 100);
                 const bytes = Math.round((dataURL.length - dataURL.indexOf(',') - 1) * 0.75);
-                document.getElementById('statSize').textContent = bytes < 1048576 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1048576).toFixed(2)} MB`;
+                this.el.statSize.textContent = bytes < 1048576 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1048576).toFixed(2)} MB`;
                 
-                const statCheck = document.getElementById('statCheck');
                 if (bytes > 2097152) {
-                    statCheck.textContent = '文件超规'; statCheck.className = 'status-warn';
+                    this.el.statCheck.textContent = '文件超规'; this.el.statCheck.className = 'status-warn';
                 } else {
-                    statCheck.textContent = '符合要求'; statCheck.className = 'status-ok';
+                    this.el.statCheck.textContent = '符合要求'; this.el.statCheck.className = 'status-ok';
                 }
             },
 
             exportImage() {
                 const link = document.createElement('a');
-                link.download = this.currentMode === 'text' ? `${document.getElementById('textInput').value.trim() || '商标文字'}.jpg` : `${this.originalFileName}_生成.jpg`;
-                link.href = this.canvas.toDataURL('image/jpeg', this.currentMode === 'image' ? parseInt(document.getElementById('imgQualityRange').value) / 100 : 0.95);
+                link.download = this.currentMode === 'text' ? `${this.el.textInput.value.trim() || '商标文字'}.jpg` : `${this.originalFileName}_生成.jpg`;
+                link.href = this.canvas.toDataURL('image/jpeg', this.currentMode === 'image' ? parseInt(this.el.imgQualityRange.value) / 100 : 0.95);
                 document.body.appendChild(link); link.click(); document.body.removeChild(link);
             }
         };
@@ -543,47 +562,70 @@
             ],
 
             init() {
-                if (this.currentMonth > 12) { this.currentMonth = 1; this.currentYear++; }
+                // 缓存 DOM 元素引用
+                this.el = {
+                    headerBg: document.getElementById('header-bg'),
+                    titleMonth: document.getElementById('title-month'),
+                    titleYear: document.getElementById('title-year'),
+                    calGrid: document.getElementById('calendar-grid'),
+                    currentMonthDisplay: document.getElementById('current-month-display'),
+                    summaryRestDays: document.getElementById('summary-rest-days'),
+                    downloadCalBtn: document.getElementById('download-cal-btn'),
+                    calBgUpload: document.getElementById('cal-bg-upload'),
+                    calBgTrigger: document.getElementById('cal-bg-trigger'),
+                    calNavBtns: document.querySelectorAll('#controls-tool-calendar .cal-nav-btn'),
+                };
+
+                this.normalizeMonth();
                 this.syncHolidaysAndRender();
 
-                document.getElementById('cal-bg-upload').addEventListener('change', (e) => {
+                // 月份导航
+                this.el.calNavBtns[0].addEventListener('click', () => this.changeMonth(-1));
+                this.el.calNavBtns[1].addEventListener('click', () => this.changeMonth(1));
+
+                // 下载按钮
+                this.el.downloadCalBtn.addEventListener('click', () => this.exportImage());
+
+                // 自定义背景
+                this.el.calBgTrigger.addEventListener('click', () => {
+                    if (this.customBgUrl) {
+                        this.customBgUrl = null;
+                        this.updateBackground();
+                        this.el.calBgUpload.value = '';
+                        this.el.calBgTrigger.querySelector('span').textContent = '自定义背景';
+                    } else {
+                        this.el.calBgUpload.click();
+                    }
+                });
+
+                this.el.calBgUpload.addEventListener('change', (e) => {
                     const file = e.target.files[0];
                     if (!file || !file.type.startsWith('image/')) return;
-                    
                     const reader = new FileReader();
                     reader.onload = (event) => {
                         this.customBgUrl = event.target.result;
                         this.updateBackground();
-                        
-                        const triggerSpan = document.getElementById('cal-bg-trigger').querySelector('span');
-                        triggerSpan.textContent = "清除自定义";
-                        document.getElementById('cal-bg-trigger').onclick = (ev) => {
-                            if (this.customBgUrl) {
-                                ev.stopPropagation();
-                                this.customBgUrl = null;
-                                this.updateBackground();
-                                document.getElementById('cal-bg-upload').value = ''; 
-                                triggerSpan.textContent = "自定义背景";
-                                document.getElementById('cal-bg-trigger').onclick = () => document.getElementById('cal-bg-upload').click();
-                            }
-                        };
+                        this.el.calBgTrigger.querySelector('span').textContent = '清除自定义';
                         showToast('✅ 自定义背景已应用');
                     };
                     reader.readAsDataURL(file);
                 });
             },
 
+            normalizeMonth() {
+                if (this.currentMonth > 12) { this.currentMonth = 1; this.currentYear++; }
+                else if (this.currentMonth < 1) { this.currentMonth = 12; this.currentYear--; }
+            },
+
             changeMonth(offset) {
                 this.currentMonth += offset;
-                if (this.currentMonth > 12) { this.currentMonth = 1; this.currentYear++; } 
-                else if (this.currentMonth < 1) { this.currentMonth = 12; this.currentYear--; }
+                this.normalizeMonth();
                 this.syncHolidaysAndRender();
             },
 
             updateBackground() {
-                const bgElement = document.getElementById('header-bg');
                 const imageUrl = this.customBgUrl || this.monthBgImages[this.currentMonth - 1];
-                bgElement.style.backgroundImage = `linear-gradient(rgba(0,0,0,0.1), rgba(0,0,0,0)), url('${imageUrl}')`;
+                this.el.headerBg.style.backgroundImage = `linear-gradient(rgba(0,0,0,0.1), rgba(0,0,0,0)), url('${imageUrl}')`;
             },
 
             async syncHolidaysAndRender() {
@@ -638,14 +680,13 @@
             },
 
             renderCalendar() {
-                document.getElementById('current-month-display').textContent = `${this.currentYear} 年 ${this.currentMonth} 月`;
-                document.getElementById('title-month').textContent = String(this.currentMonth).padStart(2, '0');
-                document.getElementById('title-year').textContent = this.currentYear;
+                this.el.currentMonthDisplay.textContent = `${this.currentYear} 年 ${this.currentMonth} 月`;
+                this.el.titleMonth.textContent = String(this.currentMonth).padStart(2, '0');
+                this.el.titleYear.textContent = this.currentYear;
                 
                 this.updateSummaryText();
 
-                const grid = document.getElementById('calendar-grid');
-                grid.innerHTML = '';
+                this.el.calGrid.innerHTML = '';
 
                 const firstDayDate = new Date(this.currentYear, this.currentMonth - 1, 1);
                 let firstDayOfWeek = firstDayDate.getDay();
@@ -691,7 +732,7 @@
                         }
                         rowDiv.appendChild(cellDiv);
                     }
-                    grid.appendChild(rowDiv);
+                    this.el.calGrid.appendChild(rowDiv);
                 }
                 this.drawHighlights();
             },
@@ -728,17 +769,15 @@
             },
 
             updateSummaryText() {
-                const textElement = document.getElementById('summary-rest-days');
-                textElement.textContent = `${this.selectedDays.size} 天`;
+                this.el.summaryRestDays.textContent = `${this.selectedDays.size} 天`;
             },
 
             exportImage() {
-                const element = document.getElementById('capture-area');
-                const btn = document.getElementById('download-cal-btn');
+                const btn = this.el.downloadCalBtn;
                 const originalText = btn.textContent;
                 btn.textContent = "图片生成中..."; btn.disabled = true;
 
-                html2canvas(element, { scale: 2, backgroundColor: null, useCORS: true }).then(canvas => {
+                html2canvas(document.getElementById('capture-area'), { scale: 2, backgroundColor: null, useCORS: true }).then(canvas => {
                     const imgData = canvas.toDataURL('image/png');
                     const link = document.createElement('a');
                     link.download = `壹点日历-${this.currentYear}年${this.currentMonth}月.png`;
@@ -753,14 +792,14 @@
         };
 
         // --- 4. 初始化 ---
-        window.onload = () => {
+        document.addEventListener('DOMContentLoaded', () => {
             LogoTool.init();
             CalendarTool.init();
 
             // 页面加载完毕后，恢复上次选中的大工具（默认是商标生成器）
             const savedTool = loadState('active_tool', 'tool-logo');
             switchTool(savedTool);
-        };
+        });
     </script>
 </body>
 
